@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danh sách Sinh viên</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; background-color: #f0f2f5; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { color: #004a99; text-align: center; }
+        .upload-box { border: 2px dashed #004a99; padding: 20px; text-align: center; margin-bottom: 20px; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #004a99; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        tr:hover { background-color: #f1f1f1; }
+        .email-link { color: #004a99; text-decoration: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>DANH SÁCH SINH VIÊN VÀ EMAIL HỌC VIỆN</h2>
+    
+    <div class="upload-box">
+        <p>Chọn file Excel của bạn</p>
+        <input type="file" id="inputExcel" accept=".xlsx, .xls">
+    </div>
+
+    <table id="resultTable" style="display: none;">
+        <thead>
+            <tr>
+                <th>STT</th>
+                <th>Mã Sinh Viên</th>
+                <th>Họ và Tên</th>
+                <th>Email HVNH</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    // 1. Xây dựng Class SinhVien
+    class SinhVien {
+        constructor(stt, msv, hoTen) {
+            this.stt = stt;
+            this.msv = msv.toString().trim();
+            this.hoTen = hoTen.trim();
+            this.email = this.generateEmail();
+        }
+
+        generateEmail() {
+            let str = this.hoTen.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            str = str.replace(/đ/g, "d").replace(/Đ/g, "D");
+            
+            const parts = str.toLowerCase().split(/\s+/).filter(item => item !== "");
+            
+            if (parts.length < 2) return `${parts[0]}.${this.msv.toLowerCase()}@hvnh.edu.vn`;
+
+            const ten = parts.pop(); // Lấy tên cuối
+            const hoDemVietTat = parts.map(p => p[0]).join(""); 
+
+            return `${ten}${hoDemVietTat}.${this.msv.toLowerCase()}@hvnh.edu.vn`;
+        }
+    }
+
+    // 2. Xử lý đọc file Excel
+    document.getElementById('inputExcel').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+
+            const rawData = XLSX.utils.sheet_to_json(firstSheet);
+            renderData(rawData);
+        };
+        reader.readAsArrayBuffer(file);
+    });
+
+    // 3. Hiển thị dữ liệu lên trang HTML
+    function renderData(data) {
+        const tbody = document.querySelector('#resultTable tbody');
+        const table = document.getElementById('resultTable');
+        tbody.innerHTML = ""; // Xóa dữ liệu cũ
+
+        data.forEach(item => {
+            // Lấy đúng tên cột từ file Excel của bạn
+            const stt = item["STT"] || item["stt"];
+            const msv = item["Mã sinh viên"] || item["Mã SV"] || item["MSV"];
+            const hoTen = item["Họ tên"] || item["Họ và tên"];
+
+            if (msv && hoTen) {
+                const sv = new SinhVien(stt, msv, hoTen);
+                const row = `
+                    <tr>
+                        <td>${sv.stt}</td>
+                        <td>${sv.msv}</td>
+                        <td>${sv.hoTen}</td>
+                        <td><a class="email-link" href="mailto:${sv.email}">${sv.email}</a></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            }
+        });
+
+        table.style.display = "table";
+    }
+</script>
+
+</body>
+</html>
